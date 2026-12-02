@@ -1,0 +1,71 @@
+{{ define "stats" -}}
+{{ template "layout-start" . }}
+<header class="page-header stats-header">
+    <p class="stats-kicker">Tableau de bord</p>
+    <h1>Mes stats</h1>
+    <p class="library-summary">Lecture, bibliothèque et pile à lire au même endroit.</p>
+</header>
+
+<section class="stats-filters" aria-label="Période des statistiques">
+    <a class="stats-filter-link{{ if eq .Period "all" }} active{{ end }}" href="/stats?period=all">Tout</a>
+    <form class="stats-filter-form" method="get" action="/stats">
+        <input type="hidden" name="period" value="month">
+        <label><span>Mois</span><input type="month" name="month" value="{{ .Month }}" required></label>
+        <button type="submit">Afficher</button>
+    </form>
+    <form class="stats-filter-form" method="get" action="/stats">
+        <input type="hidden" name="period" value="year">
+        <label><span>Année</span><input type="number" name="year" value="{{ .Year }}" min="1" max="9999" required></label>
+        <button type="submit">Afficher</button>
+    </form>
+</section>
+
+<section class="stats-grid stats-grid-primary" aria-label="Statistiques de lecture">
+    <article class="stats-card stats-card-accent">
+        <span class="stats-label">Livres lus</span>
+        <strong>{{ .Stats.PeriodFinishedBooks }}</strong>
+        <small>{{ .PeriodLabel }}</small>
+    </article>
+    <article class="stats-card stats-card-green">
+        <span class="stats-label">Pages lues</span>
+        <strong>{{ .Stats.PeriodPagesRead }}</strong>
+        <small>{{ .PeriodLabel }}</small>
+    </article>
+    <article class="stats-card">
+        <span class="stats-label">Bibliothèque</span>
+        <strong>{{ .Stats.TotalBooks }}</strong>
+        <small>livres au total</small>
+    </article>
+    <article class="stats-card stats-card-purple">
+        <span class="stats-label">Ma PAL</span>
+        <strong>{{ .Stats.PALBooks }}</strong>
+        <small>livres à lire</small>
+    </article>
+</section>
+
+<div class="stats-columns">
+    <section class="stats-panel" aria-labelledby="stats-status-title">
+        <div class="stats-panel-heading"><div><span class="stats-kicker">Répartition</span><h2 id="stats-status-title">Ma bibliothèque</h2></div><span class="stats-panel-total">{{ .Stats.TotalBooks }} livres</span></div>
+        <div class="stats-status-list">
+            <div class="stats-status-row"><span><i class="stats-dot stats-dot-green"></i>En cours</span><strong>{{ .Stats.InProgressBooks }}</strong></div>
+            <div class="stats-status-row"><span><i class="stats-dot stats-dot-purple"></i>À lire</span><strong>{{ .Stats.ToReadBooks }}</strong></div>
+            <div class="stats-status-row"><span><i class="stats-dot stats-dot-orange"></i>À acheter</span><strong>{{ .Stats.ToBuyBooks }}</strong></div>
+            <div class="stats-status-row"><span><i class="stats-dot stats-dot-muted"></i>Terminés</span><strong>{{ .Stats.FinishedBooks }}</strong></div>
+        </div>
+    </section>
+
+    <section class="stats-panel" aria-labelledby="stats-genres-title">
+        <div class="stats-panel-heading"><div><span class="stats-kicker">Bibliothèque</span><h2 id="stats-genres-title">Livres par genre</h2></div></div>
+        {{ if .Stats.Genres }}
+        <div class="stats-genre-list">
+            {{ range .Stats.Genres }}
+            <div class="stats-genre-row"><div class="stats-genre-label"><span>{{ .Name }}</span><strong>{{ .Count }}</strong></div><div class="stats-bar"><span style="width: {{ .Percent }}%;"></span></div></div>
+            {{ end }}
+        </div>
+        {{ else }}<p class="stats-empty">Aucun livre dans bibliothèque.</p>{{ end }}
+    </section>
+</div>
+
+<p class="stats-note">Les livres lus sur une période sont ceux marqués « Terminé » avec une date de fin dans cette période. « Tout » inclut aussi les livres terminés sans date de fin.</p>
+{{ template "layout-end" . }}
+{{ end }}

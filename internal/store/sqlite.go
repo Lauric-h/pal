@@ -589,3 +589,75 @@ func nullableDate(value sql.NullString) *time.Time {
 	}
 	return &result
 }
+func (s *Store) ReadingStats(ctx context.Context, start, end *time.Time) (models.ReadingStats, error) {
+	var stats models.ReadingStats
+	startValue, endValue := "", ""
+	if start != nil && end != nil {
+		startValue = start.Format("2006-01-02")
+		endValue = end.Format("2006-01-02")
+	}
+
+	err := s.db.QueryRowContext(ctx, `
+		SELECT
+			COUNT(*),
+			COALESCE(SUM(CASE WHEN is_next_pal = 1 THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN reading_status = 'in_progress' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN reading_status = 'to_read' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN reading_status = 'to_buy' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN reading_status = 'finished' THEN 1 ELSE 0 END), 0)
+		FROM books
+	`).Scan(
+		&stats.TotalBooks,
+		&stats.PALBooks,
+		&stats.InProgressBooks,
+		&stats.ToReadBooks,
+		&stats.ToBuyBooks,
+		&stats.FinishedBooks,
+	)
+	if err != nil {
+		return models.ReadingStats{}, err
+	}
+
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(pages_read), 0)
+		FROM books
+		WHERE reading_status = 'finished'
+			AND (? = '' OR (
+				finished_at IS NOT NULL
+				AND finished_at >= ?
+				AND finished_at < ?
+			))
+	`, startValue, startValue, endValue).Scan(&stats.PeriodFinishedBooks, &stats.PeriodPagesRead); err != nil {
+		return models.ReadingStats{}, err
+	}
+
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT COALESCE(g.name, 'Aucun genre'), COUNT(b.id)
+		FROM books b
+		LEFT JOIN genres g ON g.id = b.genre_id
+		GROUP BY g.id, g.name
+		HAVING COUNT(b.id) > 0
+		ORDER BY COUNT(b.id) DESC, COALESCE(g.name, 'Aucun genre') ASC
+	`)
+	if err != nil {
+		return models.ReadingStats{}, err
+	}
+	defer rows.Close()
+
+	stats.Genres = make([]models.GenreStat, 0)
+	for rows.Next() {
+		var genre models.GenreStat
+		if err := rows.Scan(&genre.Name, &genre.Count); err != nil {
+			return models.ReadingStats{}, err
+		}
+		if stats.TotalBooks > 0 {
+			genre.Percent = genre.Count * 100 / stats.TotalBooks
+		}
+		stats.Genres = append(stats.Genres, genre)
+	}
+	if err := rows.Err(); err != nil {
+		return models.ReadingStats{}, err
+	}
+
+	return stats, nil
+}

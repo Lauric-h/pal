@@ -6,6 +6,7 @@
 	<label><span class="sr-only">Genre de {{ .Book.Title }}</span><select class="pal-genre-select" name="genre_id" hx-post="/books/{{ .Book.ID }}/genre" hx-trigger="change">
 		<option value=""{{ if eq .SelectedGenreID 0 }} selected{{ end }}>Aucun genre</option>{{ range .Genres }}<option value="{{ .ID }}"{{ if eq $.SelectedGenreID .ID }} selected{{ end }}>{{ .Name }}</option>{{ end }}
 	</select></label>
+	{{ template "finish-book-button" .Book }}
 </div>
 {{ end }}
 

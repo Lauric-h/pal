@@ -182,3 +182,85 @@ func TestReorderNextPal(t *testing.T) {
 		t.Fatalf("unexpected PAL order: %+v", orders)
 	}
 }
+
+func TestReadingStats(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	db.SetMaxOpenConns(1)
+
+	library := New(db)
+	if err := library.Init(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var romansID, devID int64
+	if err := db.QueryRowContext(ctx, `SELECT id FROM genres WHERE name = 'Romans'`).Scan(&romansID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT id FROM genres WHERE name = 'Dev'`).Scan(&devID); err != nil {
+		t.Fatal(err)
+	}
+
+	create := func(id, title string, pages int, genreID int64, status models.ReadingStatus, finished string) models.Book {
+		book, err := library.CreateBook(ctx, models.Book{
+			OpenLibraryEditionID: id,
+			Title:                title,
+			TotalPages:           &pages,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := library.UpdateBookGenre(ctx, book.ID, &genreID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := library.UpdateBookProgress(ctx, book.ID, pages, &pages); err != nil {
+			t.Fatal(err)
+		}
+		if status == models.StatusFinished {
+			finishedAt, err := time.Parse("2006-01-02", finished)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := library.UpdateBookReadingDates(ctx, book.ID, nil, &finishedAt); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := library.UpdateReadingStatus(ctx, book.ID, status); err != nil {
+			t.Fatal(err)
+		}
+		return book
+	}
+
+	create("stats-1", "Janvier", 300, romansID, models.StatusFinished, "2026-01-10")
+	create("stats-2", "Février", 200, devID, models.StatusFinished, "2026-02-10")
+	palBook := create("stats-3", "En cours", 50, romansID, models.StatusInProgress, "")
+	if _, err := library.ToggleNextPal(ctx, palBook.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := library.ReadingStats(ctx, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all.TotalBooks != 3 || all.PALBooks != 1 || all.FinishedBooks != 2 ||
+		all.PeriodFinishedBooks != 2 || all.PeriodPagesRead != 500 {
+		t.Fatalf("unexpected all stats: %+v", all)
+	}
+
+	start := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, time.February, 1, 0, 0, 0, 0, time.UTC)
+	january, err := library.ReadingStats(ctx, &start, &end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if january.PeriodFinishedBooks != 1 || january.PeriodPagesRead != 300 {
+		t.Fatalf("unexpected January stats: %+v", january)
+	}
+	if len(all.Genres) != 2 || all.Genres[0].Name != "Romans" || all.Genres[0].Count != 2 {
+		t.Fatalf("unexpected genre stats: %+v", all.Genres)
+	}
+}

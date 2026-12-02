@@ -12,9 +12,11 @@ PAL helps you search for books, add them to your library, organize them by genre
 - Add genres and filter the library by genre or status
 - Mark books as part of the PAL
 - Set PAL reading order with a responsive timeline
+- Dashboard « Mes stats » avec livres/pages lus par mois, année ou totalité
+- Export CSV de la bibliothèque avec auteur, titre, statut et genre
+- Statistiques de bibliothèque par genre, statut et PAL
 - Track reading progress with pages read, total pages, and percentage
 - Track reading start and finish dates
-- Persist data in SQLite
 - Dark and light themes
 - Responsive server-rendered UI with HTMX interactions
 - Docker image and Docker Compose setup

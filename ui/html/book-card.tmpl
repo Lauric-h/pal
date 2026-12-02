@@ -41,6 +41,7 @@
     </div>
     <div class="card-actions">
        {{ template "next-pal-button" .Book }}
+       {{ template "finish-book-button" .Book }}
        <button class="card-action" type="button" aria-label="Supprimer {{ .Book.Title }}" hx-delete="/books/{{ .Book.ID }}" hx-target="closest article" hx-swap="outerHTML" hx-confirm="Supprimer ce livre ?"><svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg></button>
     </div>
 </article>
@@ -48,6 +49,11 @@
 
 {{ define "next-pal-button" -}}
 <button class="pal-toggle{{ if .IsNextPal }} active{{ end }}" type="button" hx-post="/books/{{ .ID }}/toggle-pal" hx-target="this" hx-swap="outerHTML" title="{{ if .IsNextPal }}Dans la PAL{{ else }}Ajouter à la PAL{{ end }}" aria-label="{{ if .IsNextPal }}Retirer {{ .Title }} de la PAL{{ else }}Ajouter {{ .Title }} à la PAL{{ end }}"><svg class="icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg></button>
+{{ end }}
+{{ define "finish-book-button" -}}
+{{ if ne .ReadingStatus "finished" }}
+<button class="card-action book-finish-action" type="button" hx-post="/books/{{ .ID }}/status" hx-vals='{"status":"finished"}' hx-on::after-request="window.location.reload()" title="J'ai terminé ce livre" aria-label="Marquer {{ .Title }} comme terminé">✓</button>
+{{ end }}
 {{ end }}
 {{ define "book-progress" -}}
 {{ if eq .Book.ReadingStatus "in_progress" }}
@@ -135,6 +141,7 @@
     </div>
     <div class="book-row-actions">
        {{ template "next-pal-button" .Book }}
+       {{ template "finish-book-button" .Book }}
        <button class="book-row-delete" type="button" aria-label="Supprimer {{ .Book.Title }}" hx-delete="/books/{{ .Book.ID }}" hx-target="closest article" hx-swap="outerHTML" hx-confirm="Supprimer ce livre ?"><svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg></button>
     </div>
 </article>

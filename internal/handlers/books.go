@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"database/sql"
+	"encoding/csv"
 	"errors"
 	"fmt"
 	"net/http"
@@ -696,4 +697,62 @@ func optionalDate(value string) (*time.Time, error) {
 
 func formatInput(input string) string {
 	return strings.Trim(strings.TrimSpace(input), "\"")
+}
+
+func (a *Application) exportLibraryCSV(w http.ResponseWriter, r *http.Request) {
+	genreID, err := optionalID(r.URL.Query().Get("genre"))
+	if err != nil {
+		http.Error(w, "genre invalide", http.StatusBadRequest)
+		return
+	}
+
+	status := models.ReadingStatus(strings.TrimSpace(r.URL.Query().Get("status")))
+	if status != "" && !models.IsValidReadingStatus(status) {
+		http.Error(w, "statut invalide", http.StatusBadRequest)
+		return
+	}
+
+	books, err := a.Store.ListBooksFiltered(r.Context(), genreID, status)
+	if err != nil {
+		http.Error(w, "impossible de charger les livres", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="pal-library.csv"`)
+
+	writer := csv.NewWriter(w)
+	if err := writer.Write([]string{"auteur", "titre", "statut", "genre"}); err != nil {
+		return
+	}
+	for _, book := range books {
+		genre := book.GenreName
+		if genre == "" {
+			genre = "Aucun genre"
+		}
+		if err := writer.Write([]string{
+			book.Author,
+			book.Title,
+			readingStatusLabel(book.ReadingStatus),
+			genre,
+		}); err != nil {
+			return
+		}
+	}
+	writer.Flush()
+}
+
+func readingStatusLabel(status models.ReadingStatus) string {
+	switch status {
+	case models.StatusInProgress:
+		return "En cours"
+	case models.StatusToRead:
+		return "À lire"
+	case models.StatusToBuy:
+		return "À acheter"
+	case models.StatusFinished:
+		return "Terminé"
+	default:
+		return string(status)
+	}
 }

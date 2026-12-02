@@ -26,6 +26,7 @@ func (a *Application) Routes() http.Handler {
 	mux.HandleFunc("POST /search", a.search)
 	mux.HandleFunc("GET /pal", a.pal)
 	mux.HandleFunc("GET /library", a.library)
+	mux.HandleFunc("GET /library/export.csv", a.exportLibraryCSV)
 	mux.HandleFunc("POST /books", a.createBook)
 	mux.HandleFunc("POST /books/{id}/toggle-pal", a.togglePal)
 	mux.HandleFunc("POST /books/{id}/status", a.updateStatus)

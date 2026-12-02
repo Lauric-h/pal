@@ -13,6 +13,7 @@
        {{ end }}
     </nav>
 
+    <a class="status-pill-link library-export" href="/library/export.csv{{ if or .StatusFilter .GenreFilterID }}?{{ if .StatusFilter }}status={{ .StatusFilter }}{{ end }}{{ if and .StatusFilter .GenreFilterID }}&{{ end }}{{ if .GenreFilterID }}genre={{ .GenreFilterID }}{{ end }}{{ end }}">Exporter CSV</a>
     <form class="library-genre-filter" method="get" action="/library">
        {{ if .StatusFilter }}<input type="hidden" name="status" value="{{ .StatusFilter }}">{{ end }}
        <label class="sr-only" for="genre-filter">Genre</label>
