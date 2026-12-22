@@ -102,6 +102,7 @@
 
 	function searchISBN(isbn) {
 		searchInput.value = isbn;
+		provider.value = "google_books";
 		scanner.hidden = true;
 		htmx.ajax("POST", "/search", {
 			target: "#search-results",
