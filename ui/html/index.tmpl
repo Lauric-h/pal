@@ -33,8 +33,23 @@
 				<option value="google_books"{{ if eq .SearchProvider "google_books" }} selected{{ end }}>Google Books</option>
 				<option value="hardcover"{{ if eq .SearchProvider "hardcover" }} selected{{ end }}>Hardcover</option>
 			</select>
+			<button class="barcode-scan-button" type="button" id="barcode-scan-button">Scanner un ISBN</button>
 		</div>
 	</form>
+
+		<div id="barcode-scanner" class="barcode-scanner" role="dialog" aria-modal="true" aria-labelledby="barcode-scanner-title" hidden>
+			<div class="barcode-scanner-card">
+				<div class="barcode-scanner-header">
+					<h2 id="barcode-scanner-title">Scanner un ISBN</h2>
+					<button class="barcode-scanner-close" type="button" id="barcode-scanner-close">Fermer</button>
+				</div>
+				<div class="barcode-video-frame">
+					<video id="barcode-video" autoplay muted playsinline></video>
+					<span class="barcode-scan-line" aria-hidden="true"></span>
+				</div>
+				<p id="barcode-scanner-status" class="barcode-scanner-status" aria-live="polite">Autorisez la caméra puis visez le code-barres.</p>
+			</div>
+		</div>
 </header>
 
 <section id="search-results" class="search-results" aria-live="polite">
@@ -43,6 +58,101 @@
 		<p>Recherchez un livre par titre, auteur ou ISBN pour l'ajouter à votre bibliothèque.</p>
 	</div>
 	{{ end }}
+
 </section>
+<script>
+(function () {
+	var button = document.getElementById("barcode-scan-button");
+	var scanner = document.getElementById("barcode-scanner");
+	var closeButton = document.getElementById("barcode-scanner-close");
+	var video = document.getElementById("barcode-video");
+	var status = document.getElementById("barcode-scanner-status");
+	var searchInput = document.querySelector(".search-form input[name='q']");
+	var provider = document.querySelector(".search-form select[name='provider']");
+	var controls;
+	var loading;
+	var scanning = false;
+
+	function setStatus(message) {
+		status.textContent = message;
+	}
+
+	function loadScanner() {
+		if (window.ZXingBrowser) return Promise.resolve();
+		if (loading) return loading;
+		loading = new Promise(function (resolve, reject) {
+			var script = document.createElement("script");
+			script.src = "https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js";
+			script.onload = resolve;
+			script.onerror = function () { reject(new Error("scanner library unavailable")); };
+			document.head.appendChild(script);
+		});
+		return loading;
+	}
+
+	function stopScanner() {
+		scanning = false;
+		if (controls) {
+			controls.stop();
+			controls = null;
+		}
+		video.srcObject = null;
+		scanner.hidden = true;
+	}
+
+	function searchISBN(isbn) {
+		searchInput.value = isbn;
+		scanner.hidden = true;
+		htmx.ajax("POST", "/search", {
+			target: "#search-results",
+			swap: "innerHTML",
+			values: { q: "isbn:" + isbn, provider: provider.value }
+		});
+	}
+
+	function onBarcode(result) {
+		if (!scanning || !result) return;
+		var isbn = result.getText().replace(/[^0-9X]/gi, "").toUpperCase();
+		if (!/^97[89]\d{10}$/.test(isbn)) {
+			setStatus("Code détecté, mais pas un ISBN.");
+			return;
+		}
+		scanning = false;
+		setStatus("ISBN détecté : " + isbn);
+		if (controls) controls.stop();
+		searchISBN(isbn);
+	}
+
+	async function startScanner() {
+		if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+			setStatus("Scanner disponible uniquement en HTTPS.");
+			scanner.hidden = false;
+			return;
+		}
+		scanner.hidden = false;
+		setStatus("Chargement du scanner…");
+		try {
+			await loadScanner();
+			var reader = new ZXingBrowser.BrowserMultiFormatReader();
+			scanning = true;
+			setStatus("Autorisez la caméra puis visez le code-barres.");
+			controls = await reader.decodeFromConstraints(
+				{ video: { facingMode: { ideal: "environment" } }, audio: false },
+				video,
+				function (result) { onBarcode(result); }
+			);
+		} catch (error) {
+			scanning = false;
+			setStatus(error.name === "NotAllowedError" ? "Accès caméra refusé." : "Impossible d'ouvrir la caméra.");
+		}
+	}
+
+	button.addEventListener("click", startScanner);
+	closeButton.addEventListener("click", stopScanner);
+	scanner.addEventListener("click", function (event) {
+		if (event.target === scanner) stopScanner();
+	});
+})();
+</script>
 {{ template "layout-end" . }}
 {{ end }}
