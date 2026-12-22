@@ -26,6 +26,45 @@ func New(apiKey string) *Client {
 	}
 }
 
+func (c *Client) VolumeISBN(ctx context.Context, id string) (string, error) {
+	requestURL := endpoint + "/" + url.PathEscape(id)
+	if c.apiKey != "" {
+		requestURL += "?" + url.Values{"key": {c.apiKey}}.Encode()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Accept", "application/json")
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return "", fmt.Errorf("google books: unexpected HTTP status %s", resp.Status)
+	}
+	var payload struct {
+		VolumeInfo struct {
+			IndustryIdentifiers []struct {
+				Type       string `json:"type"`
+				Identifier string `json:"identifier"`
+			} `json:"industryIdentifiers"`
+		} `json:"volumeInfo"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return "", fmt.Errorf("google books: decode volume: %w", err)
+	}
+	for _, identifier := range payload.VolumeInfo.IndustryIdentifiers {
+		if identifier.Type == "ISBN_13" || identifier.Type == "ISBN_10" {
+			if isbn := models.NormalizeISBN(identifier.Identifier); isbn != "" {
+				return isbn, nil
+			}
+		}
+	}
+	return "", nil
+}
+
 func (c *Client) Search(ctx context.Context, query string) ([]models.Book, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {

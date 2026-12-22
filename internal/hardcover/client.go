@@ -27,6 +27,58 @@ func New(token string) *Client {
 	}
 }
 
+func (c *Client) BookISBN(ctx context.Context, id int64) (string, error) {
+	if c.token == "" {
+		return "", fmt.Errorf("hardcover: API key is not configured")
+	}
+	body, err := json.Marshal(map[string]string{
+		"query": fmt.Sprintf(`query { books(where: {id: {_eq: %d}}) { default_physical_edition { isbn_13 isbn_10 } } }`, id),
+	})
+	if err != nil {
+		return "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set("User-Agent", "PAL/1.0")
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return "", fmt.Errorf("hardcover: unexpected HTTP status %s", resp.Status)
+	}
+	var payload struct {
+		Data struct {
+			Books []struct {
+				DefaultPhysicalEdition *struct {
+					ISBN13 string `json:"isbn_13"`
+					ISBN10 string `json:"isbn_10"`
+				} `json:"default_physical_edition"`
+			} `json:"books"`
+		} `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return "", fmt.Errorf("hardcover: decode response: %w", err)
+	}
+	if len(payload.Errors) > 0 {
+		return "", fmt.Errorf("hardcover: %s", payload.Errors[0].Message)
+	}
+	if len(payload.Data.Books) == 0 || payload.Data.Books[0].DefaultPhysicalEdition == nil {
+		return "", nil
+	}
+	edition := payload.Data.Books[0].DefaultPhysicalEdition
+	return models.FirstISBN([]string{edition.ISBN13, edition.ISBN10}), nil
+}
+
 func (c *Client) Search(ctx context.Context, query string) ([]models.Book, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {

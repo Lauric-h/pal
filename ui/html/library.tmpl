@@ -25,6 +25,10 @@
        </select>
     </form>
 </div>
+<form method="post" action="/library/recover-isbns" hx-post="/library/recover-isbns" hx-target="#isbn-recovery-status" hx-swap="innerHTML" hx-disabled-elt="find button">
+    <button type="submit">Récupérer les ISBN manquants</button>
+</form>
+<p id="isbn-recovery-status" role="status" aria-live="polite"></p>
 
 {{ if .TitleGroups }}
 <div class="library-table">

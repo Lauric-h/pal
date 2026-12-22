@@ -191,6 +191,36 @@ func (s *Store) CreateBook(ctx context.Context, book models.Book) (models.Book, 
 	return created, err
 }
 
+func (s *Store) BooksMissingISBN(ctx context.Context) ([]models.Book, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, openlibrary_edition_id FROM books WHERE isbn = '' ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var books []models.Book
+	for rows.Next() {
+		var book models.Book
+		if err := rows.Scan(&book.ID, &book.OpenLibraryEditionID); err != nil {
+			return nil, err
+		}
+		books = append(books, book)
+	}
+	return books, rows.Err()
+}
+
+func (s *Store) UpdateMissingISBN(ctx context.Context, id int64, isbn string) (bool, error) {
+	isbn = models.NormalizeISBN(isbn)
+	if isbn == "" {
+		return false, nil
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE OR IGNORE books SET isbn = ? WHERE id = ? AND isbn = ''`, isbn, id)
+	if err != nil {
+		return false, err
+	}
+	updated, err := result.RowsAffected()
+	return updated > 0, err
+}
+
 func (s *Store) ListBooks(ctx context.Context) ([]models.Book, error) {
 	return s.ListBooksFiltered(ctx, nil, "")
 }
