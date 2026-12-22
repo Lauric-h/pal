@@ -278,6 +278,10 @@ func (s *Store) SearchBooksByISBN(ctx context.Context, isbn string) ([]models.Bo
 }
 
 func (s *Store) ListBooksFiltered(ctx context.Context, genreID *int64, status models.ReadingStatus) ([]models.Book, error) {
+	return s.SearchBooksFiltered(ctx, genreID, status, "")
+}
+
+func (s *Store) SearchBooksFiltered(ctx context.Context, genreID *int64, status models.ReadingStatus, query string) ([]models.Book, error) {
 	if status != "" && !models.IsValidReadingStatus(status) {
 		return nil, ErrInvalidReadingStatus
 	}
@@ -293,9 +297,10 @@ func (s *Store) ListBooksFiltered(ctx context.Context, genreID *int64, status mo
 		LEFT JOIN genres g ON g.id = b.genre_id
 		WHERE (? = 0 OR b.genre_id = ?)
 			AND (? = '' OR b.reading_status = ?)
+			AND (? = '' OR INSTR(LOWER(b.title), LOWER(?)) > 0 OR INSTR(LOWER(b.author), LOWER(?)) > 0)
 		ORDER BY LOWER(b.title) COLLATE NOCASE ASC,
 			b.id ASC
-	`, genreFilter, genreFilter, status, status)
+	`, genreFilter, genreFilter, status, status, query, query, query)
 	if err != nil {
 		return nil, err
 	}

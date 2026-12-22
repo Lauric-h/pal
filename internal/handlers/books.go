@@ -280,6 +280,7 @@ func (a *Application) library(w http.ResponseWriter, r *http.Request) {
 	}
 
 	status := models.ReadingStatus(strings.TrimSpace(r.URL.Query().Get("status")))
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if status != "" && !models.IsValidReadingStatus(status) {
 		http.Error(w, "statut invalide", http.StatusBadRequest)
 		return
@@ -305,11 +306,11 @@ func (a *Application) library(w http.ResponseWriter, r *http.Request) {
 		scopedCards = append(scopedCards, makeBookCard(book, genres))
 	}
 
-	// Books actually displayed below the toolbar (status filter applied too).
+	// Books actually displayed below the toolbar (status and search applied too).
 	displayedBooks := scopedBooks
 
-	if status != "" {
-		displayedBooks, err = a.Store.ListBooksFiltered(r.Context(), genreID, status)
+	if status != "" || query != "" {
+		displayedBooks, err = a.Store.SearchBooksFiltered(r.Context(), genreID, status, query)
 		if err != nil {
 			http.Error(w, "impossible de charger les livres", http.StatusInternalServerError)
 			return
@@ -320,6 +321,7 @@ func (a *Application) library(w http.ResponseWriter, r *http.Request) {
 		Genres:       genres,
 		ActivePage:   "library",
 		StatusFilter: status,
+		SearchQuery:  query,
 	}
 
 	for _, book := range displayedBooks {

@@ -7,6 +7,7 @@
 		<option value=""{{ if eq .SelectedGenreID 0 }} selected{{ end }}>Aucun genre</option>{{ range .Genres }}<option value="{{ .ID }}"{{ if eq $.SelectedGenreID .ID }} selected{{ end }}>{{ .Name }}</option>{{ end }}
 	</select></label>
 	{{ template "finish-book-button" .Book }}
+	<button class="pal-toggle active" type="button" hx-post="/books/{{ .Book.ID }}/toggle-pal" hx-swap="none" hx-on::after-request="if (event.detail.successful) window.location.reload()" title="Retirer de la PAL" aria-label="Retirer {{ .Book.Title }} de la PAL"><svg class="icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg></button>
 </div>
 {{ end }}
 

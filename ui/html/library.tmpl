@@ -6,28 +6,41 @@
 </header>
 
 <div class="library-toolbar">
-    <nav class="status-pills" aria-label="Filtrer par statut">
-       <a class="status-pill-link{{ if eq .StatusFilter "" }} active{{ end }}" href="/library{{ if .GenreFilterID }}?genre={{ .GenreFilterID }}{{ end }}">Tous <span class="pill-count">{{ .TotalCount }}</span></a>
-       {{ range .StatusCounts }}
-       <a class="status-pill-link{{ if eq $.StatusFilter .Status }} active{{ end }}" href="/library?status={{ .Status }}{{ if $.GenreFilterID }}&genre={{ $.GenreFilterID }}{{ end }}">{{ .Label }} <span class="pill-count">{{ .Count }}</span></a>
-       {{ end }}
-    </nav>
-
-    <a class="status-pill-link library-export" href="/library/export.csv{{ if or .StatusFilter .GenreFilterID }}?{{ if .StatusFilter }}status={{ .StatusFilter }}{{ end }}{{ if and .StatusFilter .GenreFilterID }}&{{ end }}{{ if .GenreFilterID }}genre={{ .GenreFilterID }}{{ end }}{{ end }}">Exporter CSV</a>
-    <form class="library-genre-filter" method="get" action="/library">
-       {{ if .StatusFilter }}<input type="hidden" name="status" value="{{ .StatusFilter }}">{{ end }}
-       <label class="sr-only" for="genre-filter">Genre</label>
-       <select id="genre-filter" name="genre" onchange="this.form.submit()">
-          <option value=""{{ if eq .GenreFilterID 0 }} selected{{ end }}>Tous les genres</option>
-          {{ range .Genres }}
-          <option value="{{ .ID }}"{{ if eq $.GenreFilterID .ID }} selected{{ end }}>{{ .Name }}</option>
+    <div class="library-toolbar-filters">
+       <nav class="status-pills" aria-label="Filtrer par statut">
+          <a class="status-pill-link{{ if eq .StatusFilter "" }} active{{ end }}" href="/library?{{ if .GenreFilterID }}genre={{ .GenreFilterID }}&{{ end }}{{ if .SearchQuery }}q={{ .SearchQuery | urlquery }}{{ end }}">Tous <span class="pill-count">{{ .TotalCount }}</span></a>
+          {{ range .StatusCounts }}
+          <a class="status-pill-link{{ if eq $.StatusFilter .Status }} active{{ end }}" href="/library?status={{ .Status }}{{ if $.GenreFilterID }}&genre={{ $.GenreFilterID }}{{ end }}{{ if $.SearchQuery }}&q={{ $.SearchQuery | urlquery }}{{ end }}">{{ .Label }} <span class="pill-count">{{ .Count }}</span></a>
           {{ end }}
-       </select>
-    </form>
+       </nav>
+       <form class="library-genre-filter" method="get" action="/library">
+          {{ if .StatusFilter }}<input type="hidden" name="status" value="{{ .StatusFilter }}">{{ end }}
+          {{ if .SearchQuery }}<input type="hidden" name="q" value="{{ .SearchQuery }}">{{ end }}
+          <label class="sr-only" for="genre-filter">Genre</label>
+          <select id="genre-filter" name="genre" onchange="this.form.submit()">
+             <option value=""{{ if eq .GenreFilterID 0 }} selected{{ end }}>Tous les genres</option>
+             {{ range .Genres }}
+             <option value="{{ .ID }}"{{ if eq $.GenreFilterID .ID }} selected{{ end }}>{{ .Name }}</option>
+             {{ end }}
+          </select>
+       </form>
+    </div>
+    <div class="library-toolbar-actions">
+       <a class="status-pill-link library-export" href="/library/export.csv{{ if or .StatusFilter .GenreFilterID }}?{{ if .StatusFilter }}status={{ .StatusFilter }}{{ end }}{{ if and .StatusFilter .GenreFilterID }}&{{ end }}{{ if .GenreFilterID }}genre={{ .GenreFilterID }}{{ end }}{{ end }}">Exporter CSV</a>
+       <form method="post" action="/library/recover-isbns" hx-post="/library/recover-isbns" hx-target="#isbn-recovery-status" hx-swap="innerHTML" hx-disabled-elt="find button">
+          <button class="status-pill-link" type="submit">Récupérer les ISBN manquants</button>
+       </form>
+       <form class="library-search" method="get" action="/library">
+          {{ if .GenreFilterID }}<input type="hidden" name="genre" value="{{ .GenreFilterID }}">{{ end }}
+          {{ if .StatusFilter }}<input type="hidden" name="status" value="{{ .StatusFilter }}">{{ end }}
+          <label class="sr-only" for="library-search">Rechercher par titre ou auteur</label>
+          <div class="search-input-wrap">
+             <input id="library-search" type="search" name="q" value="{{ .SearchQuery }}" placeholder="Titre ou auteur">
+          </div>
+          <button class="status-pill-link" type="submit">Rechercher</button>
+       </form>
+    </div>
 </div>
-<form method="post" action="/library/recover-isbns" hx-post="/library/recover-isbns" hx-target="#isbn-recovery-status" hx-swap="innerHTML" hx-disabled-elt="find button">
-    <button type="submit">Récupérer les ISBN manquants</button>
-</form>
 <p id="isbn-recovery-status" role="status" aria-live="polite"></p>
 
 {{ if .TitleGroups }}
