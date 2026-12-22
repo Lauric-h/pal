@@ -327,7 +327,8 @@ func (s *Store) UpdateReadingStatus(ctx context.Context, id int64, status models
 		UPDATE books
 		SET reading_status = ?,
 			is_next_pal = CASE WHEN ? = 'finished' THEN 0 ELSE is_next_pal END,
-			pal_order = CASE WHEN ? = 'finished' THEN NULL ELSE pal_order END
+			pal_order = CASE WHEN ? = 'finished' THEN NULL ELSE pal_order END,
+			finished_at = CASE WHEN reading_status = 'in_progress' AND ? = 'finished' THEN ? ELSE finished_at END
 		WHERE id = ?
 		RETURNING id, openlibrary_edition_id, title, author, cover_url, is_next_pal, reading_status, genre_id, total_pages, pages_read, pal_order, created_at, started_at, finished_at
 	`
@@ -335,7 +336,7 @@ func (s *Store) UpdateReadingStatus(ctx context.Context, id int64, status models
 	var book models.Book
 	var genreID, totalPages, palOrder sql.NullInt64
 	var startedAt, finishedAt sql.NullString
-	err := s.db.QueryRowContext(ctx, query, status, status, status, id).Scan(
+	err := s.db.QueryRowContext(ctx, query, status, status, status, status, time.Now().Format("2006-01-02"), id).Scan(
 		&book.ID,
 		&book.OpenLibraryEditionID,
 		&book.Title,

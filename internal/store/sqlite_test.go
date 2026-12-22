@@ -85,6 +85,23 @@ func TestBookProgressMigrationAndUpdate(t *testing.T) {
 		books[0].FinishedAt == nil || !books[0].FinishedAt.Equal(finishedAt) {
 		t.Fatalf("unexpected listed books: %+v", books)
 	}
+	working, err := library.CreateBook(ctx, models.Book{
+		OpenLibraryEditionID: "OL2M",
+		Title:                "Livre terminé",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.UpdateReadingStatus(ctx, working.ID, models.StatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	finished, err := library.UpdateReadingStatus(ctx, working.ID, models.StatusFinished)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if finished.FinishedAt == nil || finished.FinishedAt.Format("2006-01-02") != time.Now().Format("2006-01-02") {
+		t.Fatalf("expected finish date today, got %+v", finished.FinishedAt)
+	}
 }
 
 func TestSearchBooksByTitle(t *testing.T) {
