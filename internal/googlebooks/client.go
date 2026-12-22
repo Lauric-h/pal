@@ -78,8 +78,17 @@ func (c *Client) Search(ctx context.Context, query string) ([]models.Book, error
 			pageCount := item.VolumeInfo.PageCount
 			totalPages = &pageCount
 		}
+		var isbn string
+		for _, identifier := range item.VolumeInfo.IndustryIdentifiers {
+			if identifier.Type == "ISBN_13" || identifier.Type == "ISBN_10" {
+				if isbn = models.NormalizeISBN(identifier.Identifier); isbn != "" {
+					break
+				}
+			}
+		}
 		books = append(books, models.Book{
 			OpenLibraryEditionID: "google:" + id,
+			ISBN:                 isbn,
 			Title:                title,
 			Author:               strings.Join(item.VolumeInfo.Authors, ", "),
 			CoverURL:             coverURL,
@@ -93,9 +102,13 @@ type apiResponse struct {
 	Items []struct {
 		ID         string `json:"id"`
 		VolumeInfo struct {
-			Title      string   `json:"title"`
-			Authors    []string `json:"authors"`
-			PageCount  int      `json:"pageCount"`
+			Title               string   `json:"title"`
+			Authors             []string `json:"authors"`
+			PageCount           int      `json:"pageCount"`
+			IndustryIdentifiers []struct {
+				Type       string `json:"type"`
+				Identifier string `json:"identifier"`
+			} `json:"industryIdentifiers"`
 			ImageLinks struct {
 				Thumbnail string `json:"thumbnail"`
 			} `json:"imageLinks"`

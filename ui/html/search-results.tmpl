@@ -23,6 +23,7 @@
        </div>
        <form hx-post="/books" hx-target="closest article" hx-swap="outerHTML">
           <input type="hidden" name="openlibrary_edition_id" value="{{ .OpenLibraryEditionID }}">
+          <input type="hidden" name="isbn" value="{{ .ISBN }}">
           <input type="hidden" name="title" value="{{ .Title }}">
           <input type="hidden" name="author" value="{{ .Author }}">
           <input type="hidden" name="total_pages" value="{{ if .TotalPages }}{{ .TotalPagesValue }}{{ end }}">

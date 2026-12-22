@@ -77,7 +77,7 @@ func (c *Client) Search(ctx context.Context, query string) ([]models.Book, error
 	}
 	params := requestURL.Query()
 	params.Set("q", query)
-	params.Set("fields", "key,title,author_name,cover_i,edition_key")
+	params.Set("fields", "key,title,author_name,cover_i,edition_key,isbn")
 	params.Set("limit", "10")
 	params.Set("lang", "fr")
 	requestURL.RawQuery = params.Encode()
@@ -118,6 +118,7 @@ func (c *Client) Search(ctx context.Context, query string) ([]models.Book, error
 		}
 		books = append(books, models.Book{
 			OpenLibraryEditionID: id,
+			ISBN:                 models.FirstISBN(doc.ISBNs),
 			Title:                title,
 			Author:               strings.Join(doc.Authors, ", "),
 			CoverURL:             coverURL,
@@ -144,5 +145,6 @@ type apiResponse struct {
 		Authors     []string `json:"author_name"`
 		CoverID     int      `json:"cover_i"`
 		EditionKeys []string `json:"edition_key"`
+		ISBNs       []string `json:"isbn"`
 	} `json:"docs"`
 }

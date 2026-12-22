@@ -404,6 +404,7 @@ func (a *Application) createBook(w http.ResponseWriter, r *http.Request) {
 
 	book := models.Book{
 		OpenLibraryEditionID: strings.TrimSpace(r.FormValue("openlibrary_edition_id")),
+		ISBN:                 models.NormalizeISBN(r.FormValue("isbn")),
 		Title:                formatInput(r.FormValue("title")),
 		Author:               formatInput(r.FormValue("author")),
 		CoverURL:             strings.TrimSpace(r.FormValue("cover_url")),

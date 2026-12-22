@@ -81,8 +81,12 @@ func (c *Client) Search(ctx context.Context, query string) ([]models.Book, error
 		if id == 0 || title == "" {
 			continue
 		}
+		isbns := append(rawStrings(result["isbn_13"]), rawStrings(result["isbn_10"])...)
+		isbns = append(isbns, rawStrings(result["isbn"])...)
+		isbns = append(isbns, rawStrings(result["isbns"])...)
 		books = append(books, models.Book{
 			OpenLibraryEditionID: fmt.Sprintf("hardcover:%d", id),
+			ISBN:                 models.FirstISBN(isbns),
 			Title:                title,
 			Author:               strings.Join(rawStrings(result["author_names"]), ", "),
 			CoverURL:             rawImageURL(result["image"]),

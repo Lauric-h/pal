@@ -81,21 +81,30 @@ func (a *Application) search(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := searchData{}
-	existing, err := a.Store.SearchBooksByTitle(r.Context(), query)
+	var existing []models.Book
+	var err error
+	isbnQuery := strings.HasPrefix(strings.ToLower(query), "isbn:")
+	if isbnQuery {
+		existing, err = a.Store.SearchBooksByISBN(r.Context(), query[len("isbn:"):])
+	} else {
+		existing, err = a.Store.SearchBooksByTitle(r.Context(), query)
+	}
 	if err != nil {
 		http.Error(w, "impossible de rechercher les livres", http.StatusInternalServerError)
 		return
 	}
 	data.Existing = existing
 
-	if searcher == nil {
-		data.Error = fmt.Sprintf("Recherche %s indisponible", label)
-	} else {
-		books, err := searcher.Search(r.Context(), query)
-		if err != nil {
-			data.Error = fmt.Sprintf("Recherche %s indisponible : %v", label, err)
+	if !isbnQuery || len(existing) == 0 {
+		if searcher == nil {
+			data.Error = fmt.Sprintf("Recherche %s indisponible", label)
 		} else {
-			data.Results = books
+			books, err := searcher.Search(r.Context(), query)
+			if err != nil {
+				data.Error = fmt.Sprintf("Recherche %s indisponible : %v", label, err)
+			} else {
+				data.Results = books
+			}
 		}
 	}
 

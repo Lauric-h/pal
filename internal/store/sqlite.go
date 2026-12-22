@@ -75,7 +75,8 @@ func (s *Store) Init(ctx context.Context) error {
 		return err
 	}
 
-	return nil
+	_, err := s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS books_isbn_unique ON books(isbn) WHERE isbn <> ''`)
+	return err
 }
 
 func (s *Store) ensureBookColumns(ctx context.Context) error {
@@ -104,6 +105,7 @@ func (s *Store) ensureBookColumns(ctx context.Context) error {
 	}
 
 	for _, column := range []bookColumn{
+		{name: "isbn", definition: "TEXT NOT NULL DEFAULT ''"},
 		{name: "total_pages", definition: "INTEGER CHECK (total_pages IS NULL OR total_pages > 0)"},
 		{name: "pages_read", definition: "INTEGER NOT NULL DEFAULT 0 CHECK (pages_read >= 0)"},
 		{name: "pal_order", definition: "INTEGER"},
@@ -139,10 +141,10 @@ func (s *Store) ensureBookColumns(ctx context.Context) error {
 
 func (s *Store) CreateBook(ctx context.Context, book models.Book) (models.Book, error) {
 	const query = `
-		INSERT INTO books (openlibrary_edition_id, title, author, cover_url, total_pages)
-		VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT(openlibrary_edition_id) DO NOTHING
-		RETURNING id, openlibrary_edition_id, title, author, cover_url, is_next_pal, reading_status, genre_id, total_pages, pages_read, pal_order, created_at, started_at, finished_at
+		INSERT INTO books (openlibrary_edition_id, isbn, title, author, cover_url, total_pages)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT DO NOTHING
+		RETURNING id, openlibrary_edition_id, isbn, title, author, cover_url, is_next_pal, reading_status, genre_id, total_pages, pages_read, pal_order, created_at, started_at, finished_at
 	`
 
 	var totalPages any
@@ -156,6 +158,7 @@ func (s *Store) CreateBook(ctx context.Context, book models.Book) (models.Book, 
 	var startedAt, finishedAt sql.NullString
 	err := s.db.QueryRowContext(ctx, query,
 		book.OpenLibraryEditionID,
+		models.NormalizeISBN(book.ISBN),
 		book.Title,
 		book.Author,
 		book.CoverURL,
@@ -163,6 +166,7 @@ func (s *Store) CreateBook(ctx context.Context, book models.Book) (models.Book, 
 	).Scan(
 		&created.ID,
 		&created.OpenLibraryEditionID,
+		&created.ISBN,
 		&created.Title,
 		&created.Author,
 		&created.CoverURL,
@@ -197,7 +201,7 @@ func (s *Store) SearchBooksByTitle(ctx context.Context, query string) ([]models.
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT b.id, b.openlibrary_edition_id, b.title, b.author, b.cover_url,
+		SELECT b.id, b.openlibrary_edition_id, b.isbn, b.title, b.author, b.cover_url,
 			b.is_next_pal, b.reading_status, g.id, g.name, b.total_pages, b.pages_read, b.pal_order, b.created_at, b.started_at, b.finished_at
 		FROM books b
 		LEFT JOIN genres g ON g.id = b.genre_id
@@ -221,6 +225,28 @@ func (s *Store) SearchBooksByTitle(ctx context.Context, query string) ([]models.
 	return books, rows.Err()
 }
 
+func (s *Store) SearchBooksByISBN(ctx context.Context, isbn string) ([]models.Book, error) {
+	isbn = models.NormalizeISBN(isbn)
+	if isbn == "" {
+		return nil, nil
+	}
+	row := s.db.QueryRowContext(ctx, `
+		SELECT b.id, b.openlibrary_edition_id, b.isbn, b.title, b.author, b.cover_url,
+			b.is_next_pal, b.reading_status, g.id, g.name, b.total_pages, b.pages_read, b.pal_order, b.created_at, b.started_at, b.finished_at
+		FROM books b
+		LEFT JOIN genres g ON g.id = b.genre_id
+		WHERE b.isbn = ?
+	`, isbn)
+	book, err := scanBook(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return []models.Book{book}, nil
+}
+
 func (s *Store) ListBooksFiltered(ctx context.Context, genreID *int64, status models.ReadingStatus) ([]models.Book, error) {
 	if status != "" && !models.IsValidReadingStatus(status) {
 		return nil, ErrInvalidReadingStatus
@@ -231,7 +257,7 @@ func (s *Store) ListBooksFiltered(ctx context.Context, genreID *int64, status mo
 		genreFilter = *genreID
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT b.id, b.openlibrary_edition_id, b.title, b.author, b.cover_url,
+		SELECT b.id, b.openlibrary_edition_id, b.isbn, b.title, b.author, b.cover_url,
 			b.is_next_pal, b.reading_status, g.id, g.name, b.total_pages, b.pages_read, b.pal_order, b.created_at, b.started_at, b.finished_at
 		FROM books b
 		LEFT JOIN genres g ON g.id = b.genre_id
@@ -288,7 +314,7 @@ func (s *Store) ToggleNextPal(ctx context.Context, id int64) (models.Book, error
 				ELSE (SELECT COALESCE(MAX(pal_order), -1) + 1 FROM books WHERE is_next_pal = 1)
 			END
 		WHERE id = ?
-		RETURNING id, openlibrary_edition_id, title, author, cover_url, is_next_pal, reading_status, genre_id, total_pages, pages_read, pal_order, created_at, started_at, finished_at
+		RETURNING id, openlibrary_edition_id, isbn, title, author, cover_url, is_next_pal, reading_status, genre_id, total_pages, pages_read, pal_order, created_at, started_at, finished_at
 	`
 
 	var book models.Book
@@ -297,6 +323,7 @@ func (s *Store) ToggleNextPal(ctx context.Context, id int64) (models.Book, error
 	err := s.db.QueryRowContext(ctx, query, id).Scan(
 		&book.ID,
 		&book.OpenLibraryEditionID,
+		&book.ISBN,
 		&book.Title,
 		&book.Author,
 		&book.CoverURL,
@@ -330,7 +357,7 @@ func (s *Store) UpdateReadingStatus(ctx context.Context, id int64, status models
 			pal_order = CASE WHEN ? = 'finished' THEN NULL ELSE pal_order END,
 			finished_at = CASE WHEN reading_status = 'in_progress' AND ? = 'finished' THEN ? ELSE finished_at END
 		WHERE id = ?
-		RETURNING id, openlibrary_edition_id, title, author, cover_url, is_next_pal, reading_status, genre_id, total_pages, pages_read, pal_order, created_at, started_at, finished_at
+		RETURNING id, openlibrary_edition_id, isbn, title, author, cover_url, is_next_pal, reading_status, genre_id, total_pages, pages_read, pal_order, created_at, started_at, finished_at
 	`
 
 	var book models.Book
@@ -339,6 +366,7 @@ func (s *Store) UpdateReadingStatus(ctx context.Context, id int64, status models
 	err := s.db.QueryRowContext(ctx, query, status, status, status, status, time.Now().Format("2006-01-02"), id).Scan(
 		&book.ID,
 		&book.OpenLibraryEditionID,
+		&book.ISBN,
 		&book.Title,
 		&book.Author,
 		&book.CoverURL,
@@ -373,7 +401,7 @@ func (s *Store) UpdateBookProgress(ctx context.Context, id int64, pagesRead int,
 		UPDATE books
 		SET pages_read = ?, total_pages = ?
 		WHERE id = ?
-		RETURNING id, openlibrary_edition_id, title, author, cover_url, is_next_pal, reading_status, genre_id, total_pages, pages_read, pal_order, created_at, started_at, finished_at
+		RETURNING id, openlibrary_edition_id, isbn, title, author, cover_url, is_next_pal, reading_status, genre_id, total_pages, pages_read, pal_order, created_at, started_at, finished_at
 	`
 
 	var book models.Book
@@ -382,6 +410,7 @@ func (s *Store) UpdateBookProgress(ctx context.Context, id int64, pagesRead int,
 	err := s.db.QueryRowContext(ctx, query, pagesRead, totalPagesValue, id).Scan(
 		&book.ID,
 		&book.OpenLibraryEditionID,
+		&book.ISBN,
 		&book.Title,
 		&book.Author,
 		&book.CoverURL,
@@ -533,6 +562,7 @@ func scanBook(scanner interface{ Scan(...any) error }) (models.Book, error) {
 	err := scanner.Scan(
 		&book.ID,
 		&book.OpenLibraryEditionID,
+		&book.ISBN,
 		&book.Title,
 		&book.Author,
 		&book.CoverURL,
