@@ -104,6 +104,7 @@
 		searchInput.value = isbn;
 		provider.value = "google_books";
 		scanner.hidden = true;
+		document.getElementById("search-results").innerHTML = '<p class="search-loading" role="status"><span class="search-loading-spinner" aria-hidden="true"></span>Recherche Google Books…</p>';
 		htmx.ajax("POST", "/search", {
 			target: "#search-results",
 			swap: "innerHTML",
